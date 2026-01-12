@@ -12,19 +12,19 @@ body {
 }
 
 #app {
-  max-width: 400px;
+  max-width: 420px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 15px;
 }
 
 /* ヘッダー */
 .header {
   text-align: center;
-  margin-bottom: 20px;
+  margin-bottom: 15px;
 }
 
 .header h1 {
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   color: #e94560;
 }
 
@@ -34,8 +34,8 @@ body {
   justify-content: space-around;
   background: rgba(255, 255, 255, 0.1);
   border-radius: 10px;
-  padding: 15px;
-  margin-bottom: 20px;
+  padding: 12px;
+  margin-bottom: 15px;
 }
 
 .status-item {
@@ -43,22 +43,43 @@ body {
 }
 
 .status-label {
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   color: #aaa;
 }
 
 .status-value {
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: bold;
+  color: #fff;
+}
+
+.status-value.gold {
   color: #ffd700;
+}
+
+.status-value.treasure {
+  color: #00bfff;
+}
+
+/* ダンジョンセクション */
+.dungeon-section {
+  margin-bottom: 15px;
+}
+
+.dungeon-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #aaa;
+  margin-bottom: 5px;
+  padding: 0 5px;
 }
 
 /* ダンジョングリッド */
 .dungeon-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 8px;
 }
 
 .grid-cell {
@@ -67,11 +88,13 @@ body {
   border: 2px solid #333;
   border-radius: 10px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
   cursor: pointer;
   transition: all 0.2s;
+  position: relative;
+  padding: 5px;
 }
 
 .grid-cell:hover {
@@ -81,29 +104,73 @@ body {
 
 .grid-cell.has-monster {
   border-color: #4ecca3;
+  background: rgba(78, 204, 163, 0.1);
+}
+
+.grid-cell.hero-here {
+  border-color: #ff6b6b;
+  background: rgba(255, 107, 107, 0.2);
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 5px rgba(255, 107, 107, 0.5); }
+  50% { box-shadow: 0 0 15px rgba(255, 107, 107, 0.8); }
+}
+
+.cell-monsters {
+  font-size: 1.2rem;
+  min-height: 1.5rem;
+}
+
+.cell-hero {
+  font-size: 1.5rem;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.cell-slots {
+  font-size: 0.6rem;
+  color: #666;
+  position: absolute;
+  bottom: 3px;
+  right: 5px;
 }
 
 /* 勇者表示エリア */
 .hero-area {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 10px;
-  padding: 15px;
-  margin-bottom: 20px;
+  padding: 12px;
+  margin-bottom: 15px;
   text-align: center;
 }
 
 .hero-area h3 {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   color: #aaa;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+}
+
+.hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .hero {
-  font-size: 2rem;
+  font-size: 1.2rem;
 }
 
 .hero-hp {
-  margin-top: 5px;
+  font-size: 0.85rem;
+  color: #ff6b6b;
+}
+
+.hero-waiting {
+  color: #666;
   font-size: 0.9rem;
 }
 
@@ -111,28 +178,26 @@ body {
 .shop {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 10px;
-  padding: 15px;
+  padding: 12px;
 }
 
 .shop h3 {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   color: #aaa;
   margin-bottom: 10px;
 }
 
 .shop-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
 }
 
 .shop-item {
-  flex: 1;
-  min-width: 80px;
   background: rgba(0, 0, 0, 0.3);
   border: 2px solid #333;
   border-radius: 8px;
-  padding: 10px;
+  padding: 6px 4px;
   text-align: center;
   cursor: pointer;
   transition: all 0.2s;
@@ -147,32 +212,67 @@ body {
   background: rgba(78, 204, 163, 0.2);
 }
 
+.shop-item.disabled {
+  opacity: 0.5;
+}
+
 .shop-item-icon {
-  font-size: 1.5rem;
+  font-size: 1.3rem;
+}
+
+.shop-item-name {
+  font-size: 0.6rem;
+  color: #ccc;
+  margin-top: 2px;
 }
 
 .shop-item-price {
-  font-size: 0.8rem;
+  font-size: 0.65rem;
   color: #ffd700;
-  margin-top: 5px;
+  margin-top: 2px;
+}
+
+.shop-item-stats {
+  font-size: 0.5rem;
+  color: #888;
+}
+
+.shop-item-slot {
+  font-size: 0.5rem;
+  color: #4ecca3;
 }
 
 /* バトルログ */
 .battle-log {
-  margin-top: 20px;
+  margin-top: 15px;
   background: rgba(0, 0, 0, 0.3);
   border-radius: 10px;
   padding: 10px;
-  max-height: 150px;
+  max-height: 120px;
   overflow-y: auto;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 .log-entry {
-  padding: 3px 0;
+  padding: 2px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .log-entry:last-child {
   border-bottom: none;
+}
+
+/* スクロールバー */
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #4ecca3;
+  border-radius: 2px;
 }

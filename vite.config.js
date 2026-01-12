@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: './',
+  base: '/dungeon-game/',
   build: {
     outDir: 'dist'
   }
