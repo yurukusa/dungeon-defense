@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1a1a2e">
+  <title>ダンジョンディフェンス</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    /* リセットと基本スタイル */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+      min-height: 100vh;
+      color: #fff;
+      overflow-x: hidden;
+    }
+
+    /* 背景に微妙なパターン追加 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image:
+        radial-gradient(circle at 20% 80%, rgba(233, 69, 96, 0.05) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(78, 204, 163, 0.05) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(255, 215, 0, 0.03) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    #app {
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 15px;
+      position: relative;
+    }
+
+    /* ヘッダー改善 */
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+      padding: 10px 0;
+    }
+
+    .header h1 {
+      font-size: 1.4rem;
+      background: linear-gradient(135deg, #e94560 0%, #ff6b6b 50%, #ffd700 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 30px rgba(233, 69, 96, 0.3);
+      letter-spacing: 2px;
+    }
+
+    /* ステータスバー改善 */
+    .status {
+      display: flex;
+      justify-content: space-around;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border-radius: 12px;
+      padding: 14px 8px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .status-item {
+      text-align: center;
+      position: relative;
+      padding: 0 8px;
+    }
+
+    .status-item:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1px;
+      height: 70%;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    }
+
+    .status-label {
+      font-size: 0.65rem;
+      color: #8892b0;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .status-value {
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+    }
+
+    /* ダンジョングリッド */
+    .dungeon-container {
+      position: relative;
+      margin-bottom: 18px;
+    }
+
+    .dungeon-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.75rem;
+      color: #8892b0;
+      padding: 0 5px;
+    }
+
+    .dungeon-label span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      font-weight: 500;
+    }
+
+    .dungeon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.2) 100%);
+      padding: 12px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .grid-cell {
+      aspect-ratio: 1;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      min-height: 70px;
+      overflow: hidden;
+    }
+
+    .grid-cell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .grid-cell:hover {
+      border-color: #e94560;
+      background: linear-gradient(135deg, rgba(233, 69, 96, 0.2) 0%, rgba(233, 69, 96, 0.05) 100%);
+      transform: scale(1.02);
+      box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3);
+    }
+
+    .grid-cell:hover::before {
+      opacity: 1;
+    }
+
+    .grid-cell:active {
+      transform: scale(0.98);
+    }
+
+    .grid-cell.has-monster {
+      border-color: #4ecca3;
+      background: linear-gradient(135deg, rgba(78, 204, 163, 0.2) 0%, rgba(78, 204, 163, 0.05) 100%);
+      box-shadow: 0 0 15px rgba(78, 204, 163, 0.2), inset 0 0 20px rgba(78, 204, 163, 0.1);
+    }
+
+    .grid-cell.has-hero {
+      border-color: #e94560 !important;
+      box-shadow: 0 0 20px rgba(233, 69, 96, 0.6), 0 0 40px rgba(233, 69, 96, 0.3);
+      animation: hero-pulse 0.8s ease-in-out infinite;
+    }
+
+    .grid-cell.is-entrance {
+      border-color: rgba(255, 215, 0, 0.6);
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.15) 0%, rgba(255, 215, 0, 0.05) 100%);
+    }
+
+    .grid-cell.is-entrance::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 14px;
+      background: linear-gradient(45deg, transparent, rgba(255, 215, 0, 0.3), transparent);
+      animation: entrance-glow 2s linear infinite;
+    }
+
+    .grid-cell.is-exit {
+      border-color: rgba(255, 107, 107, 0.6);
+      background: linear-gradient(135deg, rgba(255, 107, 107, 0.15) 0%, rgba(255, 107, 107, 0.05) 100%);
+    }
+
+    .grid-cell.battle {
+      animation: battle-shake 0.15s infinite, battle-glow 0.3s infinite;
+      border-color: #ff3333 !important;
+      box-shadow: 0 0 25px rgba(255, 0, 0, 0.7), 0 0 50px rgba(255, 0, 0, 0.4);
+    }
+
+    .grid-cell.on-path {
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.12) 0%, rgba(255, 215, 0, 0.04) 100%);
+    }
+
+    .grid-cell.on-path::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 215, 0, 0.5);
+      border-radius: 50%;
+      top: 6px;
+      right: 6px;
+      animation: path-dot-pulse 1.5s ease-in-out infinite;
+    }
+
+    .path-arrow {
+      position: absolute;
+      font-size: 0.7rem;
+      color: rgba(255, 215, 0, 0.6);
+      z-index: 1;
+      text-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+    }
+
+    .path-arrow.right { right: 0px; top: 50%; transform: translateY(-50%); }
+    .path-arrow.down { bottom: 0px; left: 50%; transform: translateX(-50%); }
+    .path-arrow.left { left: 0px; top: 50%; transform: translateY(-50%); }
+    .path-arrow.up { top: 0px; left: 50%; transform: translateX(-50%); }
+
+    @keyframes hero-pulse {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(233, 69, 96, 0.6), 0 0 40px rgba(233, 69, 96, 0.3);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 30px rgba(233, 69, 96, 0.8), 0 0 60px rgba(233, 69, 96, 0.5);
+        transform: scale(1.02);
+      }
+    }
+
+    @keyframes battle-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-3px, 1px) rotate(-1deg); }
+      40% { transform: translate(3px, -1px) rotate(1deg); }
+      60% { transform: translate(-2px, 2px) rotate(-0.5deg); }
+      80% { transform: translate(2px, -2px) rotate(0.5deg); }
+    }
+
+    @keyframes battle-glow {
+      0%, 100% { box-shadow: 0 0 25px rgba(255, 0, 0, 0.7), 0 0 50px rgba(255, 0, 0, 0.4); }
+      50% { box-shadow: 0 0 35px rgba(255, 100, 0, 0.8), 0 0 70px rgba(255, 50, 0, 0.5); }
+    }
+
+    @keyframes entrance-glow {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.7; }
+    }
+
+    @keyframes path-dot-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.5; }
+      50% { transform: scale(1.3); opacity: 1; }
+    }
+
+    .cell-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      z-index: 2;
+    }
+
+    .cell-icons {
+      display: flex;
+      gap: 4px;
+      font-size: 1.5rem;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+
+    .monster-hp-bar {
+      width: 85%;
+      height: 5px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 3px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .monster-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4ecca3, #6ef5c5);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s;
+      border-radius: 3px;
+      box-shadow: 0 0 8px rgba(78, 204, 163, 0.5);
+    }
+
+    .monster-hp-fill.low {
+      background: linear-gradient(90deg, #ff4444, #ff6b6b);
+      box-shadow: 0 0 8px rgba(255, 68, 68, 0.5);
+      animation: hp-low-pulse 0.5s ease-in-out infinite;
+    }
+
+    .monster-hp-fill.medium {
+      background: linear-gradient(90deg, #ffc107, #ffd700);
+      box-shadow: 0 0 8px rgba(255, 193, 7, 0.5);
+    }
+
+    @keyframes hp-low-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    .hero-hp-fill {
+      background: linear-gradient(90deg, #e94560, #ff6b6b);
+      box-shadow: 0 0 8px rgba(233, 69, 96, 0.5);
+    }
+
+    .cell-label {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 0.55rem;
+      color: rgba(255, 255, 255, 0.5);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .hero-stats {
+      position: absolute;
+      bottom: 3px;
+      font-size: 0.55rem;
+      color: #ff6b6b;
+      font-weight: bold;
+      text-shadow: 0 0 5px rgba(233, 69, 96, 0.5);
+    }
+
+    /* 準備時間パネル - 大幅改善 */
+    .prep-timer {
+      background: linear-gradient(135deg, rgba(78, 204, 163, 0.15) 0%, rgba(78, 204, 163, 0.05) 100%);
+      border: 2px solid rgba(78, 204, 163, 0.5);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 18px;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(78, 204, 163, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .prep-timer::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 200%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(78, 204, 163, 0.1), transparent);
+      animation: shimmer 2s linear infinite;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(50%); }
+    }
+
+    .prep-timer h3 {
+      color: #4ecca3;
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 600;
+    }
+
+    .prep-timer .countdown {
+      font-size: 2.5rem;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(78, 204, 163, 0.5);
+      animation: countdown-pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes countdown-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* 勇者情報パネル - 大幅改善 */
+    .hero-panel {
+      background: linear-gradient(135deg, rgba(233, 69, 96, 0.2) 0%, rgba(233, 69, 96, 0.05) 100%);
+      border: 2px solid rgba(233, 69, 96, 0.5);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      box-shadow: 0 4px 20px rgba(233, 69, 96, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      animation: hero-panel-appear 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    @keyframes hero-panel-appear {
+      0% { opacity: 0; transform: translateY(-20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 0% 50%, rgba(233, 69, 96, 0.2) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    .hero-panel-icon {
+      font-size: 2.2rem;
+      filter: drop-shadow(0 2px 8px rgba(233, 69, 96, 0.5));
+      animation: hero-icon-bounce 1s ease-in-out infinite;
+    }
+
+    @keyframes hero-icon-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .hero-panel-info {
+      flex: 1;
+    }
+
+    .hero-panel-name {
+      font-size: 1rem;
+      color: #fff;
+      margin-bottom: 8px;
+      font-weight: 600;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .hero-panel-hp {
+      width: 100%;
+      height: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .hero-panel-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #e94560, #ff6b6b, #ff8a8a);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 6px;
+      box-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+      position: relative;
+    }
+
+    .hero-panel-hp-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, transparent 100%);
+      border-radius: 6px 6px 0 0;
+    }
+
+    .hero-panel-stats {
+      font-size: 0.7rem;
+      color: #aaa;
+      margin-top: 6px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hero-panel-stats span {
+      padding: 2px 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+
+    /* ショップ - 大幅改善 */
+    .shop {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .shop h3 {
+      font-size: 0.75rem;
+      color: #8892b0;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .shop h3::before {
+      content: '';
+      display: inline-block;
+      width: 4px;
+      height: 14px;
+      background: linear-gradient(180deg, #ffd700, #ff9800);
+      border-radius: 2px;
+    }
+
+    .shop-items {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .shop-item {
+      background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .shop-item::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.1) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .shop-item:hover {
+      border-color: #ffd700;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(255, 215, 0, 0.2);
+    }
+
+    .shop-item:hover::before {
+      opacity: 1;
+    }
+
+    .shop-item:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    .shop-item.selected {
+      border-color: #4ecca3;
+      background: linear-gradient(135deg, rgba(78, 204, 163, 0.3) 0%, rgba(78, 204, 163, 0.1) 100%);
+      box-shadow: 0 0 20px rgba(78, 204, 163, 0.3), inset 0 0 15px rgba(78, 204, 163, 0.1);
+      animation: selected-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes selected-pulse {
+      0%, 100% { box-shadow: 0 0 20px rgba(78, 204, 163, 0.3), inset 0 0 15px rgba(78, 204, 163, 0.1); }
+      50% { box-shadow: 0 0 30px rgba(78, 204, 163, 0.5), inset 0 0 20px rgba(78, 204, 163, 0.2); }
+    }
+
+    .shop-item.cant-afford {
+      opacity: 0.4;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    .shop-item.cant-afford:hover {
+      transform: none;
+      box-shadow: none;
+    }
+
+    .shop-item-icon {
+      font-size: 1.4rem;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+
+    .shop-item-name {
+      font-size: 0.55rem;
+      color: #ddd;
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
+    .shop-item-stats {
+      font-size: 0.5rem;
+      color: #8892b0;
+      margin-top: 2px;
+    }
+
+    .shop-item-price {
+      font-size: 0.7rem;
+      color: #ffd700;
+      margin-top: 4px;
+      font-weight: bold;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.3);
+    }
+
+    /* バトルログ - 改善 */
+    .battle-log {
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%);
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 110px;
+      overflow-y: auto;
+      font-size: 0.72rem;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .battle-log::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .battle-log::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+    }
+
+    .battle-log::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+    }
+
+    .log-entry {
+      padding: 4px 8px;
+      margin-bottom: 4px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border-left: 3px solid transparent;
+      animation: log-appear 0.3s ease-out;
+    }
+
+    @keyframes log-appear {
+      0% { opacity: 0; transform: translateX(-10px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-entry:last-child {
+      margin-bottom: 0;
+    }
+
+    .log-damage {
+      color: #ff6b6b;
+      border-left-color: #e94560;
+      background: rgba(233, 69, 96, 0.1);
+    }
+
+    .log-gold {
+      color: #ffd700;
+      border-left-color: #ffd700;
+      background: rgba(255, 215, 0, 0.1);
+    }
+
+    .log-place {
+      color: #4ecca3;
+      border-left-color: #4ecca3;
+      background: rgba(78, 204, 163, 0.1);
+    }
+
+    .log-move {
+      color: #64b5f6;
+      border-left-color: #64b5f6;
+      background: rgba(100, 181, 246, 0.1);
+    }
+
+    /* ダメージポップアップ - 大幅改善 */
+    .damage-popup {
+      position: fixed;
+      font-size: 1.3rem;
+      font-weight: bold;
+      pointer-events: none;
+      animation: popup-enhanced 1s forwards;
+      z-index: 100;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 10px currentColor;
+    }
+
+    .damage-popup.hero-damage {
+      color: #4ecca3;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 15px rgba(78, 204, 163, 0.8);
+    }
+
+    .damage-popup.monster-damage {
+      color: #ff4444;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 15px rgba(255, 68, 68, 0.8);
+    }
+
+    .damage-popup.critical {
+      font-size: 1.8rem;
+      color: #ffd700;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 215, 0, 0.8);
+    }
+
+    @keyframes popup-enhanced {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(0.5);
+      }
+      20% {
+        transform: translateY(-10px) scale(1.3);
+      }
+      50% {
+        transform: translateY(-25px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-50px) scale(0.8);
+      }
+    }
+
+    @keyframes screen-shake {
+      0%, 100% { transform: translateX(0); }
+      10% { transform: translateX(-8px) rotate(-0.5deg); }
+      20% { transform: translateX(8px) rotate(0.5deg); }
+      30% { transform: translateX(-6px) rotate(-0.3deg); }
+      40% { transform: translateX(6px) rotate(0.3deg); }
+      50% { transform: translateX(-4px); }
+      60% { transform: translateX(4px); }
+      70% { transform: translateX(-2px); }
+      80% { transform: translateX(2px); }
+    }
+
+    .shake {
+      animation: screen-shake 0.4s ease-out;
+    }
+
+    @keyframes slideDown {
+      0% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(0.9); }
+      100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+
+    /* ゲームオーバー/クリア - 大幅改善 */
+    .game-result {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      animation: result-appear 0.5s ease-out;
+    }
+
+    @keyframes result-appear {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    .game-result::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 30%, rgba(233, 69, 96, 0.2) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    .game-result.victory::before {
+      background: radial-gradient(circle at 50% 30%, rgba(78, 204, 163, 0.2) 0%, transparent 50%);
+    }
+
+    .game-result h2 {
+      font-size: 2.5rem;
+      margin-bottom: 25px;
+      animation: result-title 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes result-title {
+      0% { opacity: 0; transform: scale(0.5) translateY(-30px); }
+      50% { transform: scale(1.1) translateY(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .game-result.victory h2 {
+      color: #4ecca3;
+      text-shadow: 0 0 30px rgba(78, 204, 163, 0.8), 0 0 60px rgba(78, 204, 163, 0.4);
+    }
+
+    .game-result.defeat h2 {
+      color: #e94560;
+      text-shadow: 0 0 30px rgba(233, 69, 96, 0.8), 0 0 60px rgba(233, 69, 96, 0.4);
+    }
+
+    .game-result button {
+      padding: 16px 50px;
+      font-size: 1.2rem;
+      background: linear-gradient(135deg, #4ecca3 0%, #3db892 100%);
+      border: none;
+      border-radius: 12px;
+      color: #000;
+      cursor: pointer;
+      font-weight: bold;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 20px rgba(78, 204, 163, 0.4);
+      animation: button-appear 0.5s ease-out 0.3s both;
+    }
+
+    @keyframes button-appear {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .game-result button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(78, 204, 163, 0.6);
+      background: linear-gradient(135deg, #5fe3b8 0%, #4ecca3 100%);
+    }
+
+    .game-result button:active {
+      transform: translateY(0);
+    }
+
+    /* 追加アニメーション・エフェクト用スタイル */
+
+    /* Wave開始演出 */
+    .wave-start-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      animation: wave-overlay-fade 2s forwards;
+      pointer-events: none;
+    }
+
+    @keyframes wave-overlay-fade {
+      0% { opacity: 1; }
+      70% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .wave-start-text {
+      font-size: 3rem;
+      font-weight: bold;
+      color: #e94560;
+      text-shadow: 0 0 40px rgba(233, 69, 96, 0.8);
+      animation: wave-text-zoom 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes wave-text-zoom {
+      0% { opacity: 0; transform: scale(3); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .wave-start-sub {
+      font-size: 1.2rem;
+      color: #fff;
+      margin-top: 10px;
+      animation: wave-sub-appear 0.5s ease-out 0.3s both;
+    }
+
+    @keyframes wave-sub-appear {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* モンスター配置エフェクト */
+    .place-effect {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      animation: place-ripple 0.6s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes place-ripple {
+      0% {
+        box-shadow: 0 0 0 0 rgba(78, 204, 163, 0.6);
+        opacity: 1;
+      }
+      100% {
+        box-shadow: 0 0 0 20px rgba(78, 204, 163, 0);
+        opacity: 0;
+      }
+    }
+
+    /* ゴールド獲得エフェクト */
+    .gold-popup {
+      position: fixed;
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 215, 0, 0.8);
+      pointer-events: none;
+      animation: gold-float 1.5s ease-out forwards;
+      z-index: 100;
+    }
+
+    @keyframes gold-float {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      30% { transform: translateY(-20px) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
+    }
+
+    /* コンボ演出 */
+    .combo-display {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 4rem;
+      font-weight: bold;
+      color: #ff9800;
+      text-shadow: 0 0 40px rgba(255, 152, 0, 0.8), 0 0 80px rgba(255, 152, 0, 0.4);
+      pointer-events: none;
+      animation: combo-burst 1s ease-out forwards;
+      z-index: 180;
+    }
+
+    @keyframes combo-burst {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+      30% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+      60% { transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+    }
+
+    /* 警告アニメーション（勇者侵入時） */
+    .warning-flash {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(233, 69, 96, 0.3) 0%, transparent 50%);
+      pointer-events: none;
+      animation: warning-pulse 0.3s ease-out 3;
+      z-index: 140;
+    }
+
+    @keyframes warning-pulse {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
+    }
+
+    /* 攻撃エフェクト */
+    .attack-line {
+      position: fixed;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #fff, #ff6b6b, transparent);
+      pointer-events: none;
+      animation: attack-slash 0.3s ease-out forwards;
+      z-index: 90;
+      transform-origin: left center;
+    }
+
+    @keyframes attack-slash {
+      0% { width: 0; opacity: 1; }
+      50% { width: 100px; opacity: 1; }
+      100% { width: 100px; opacity: 0; }
+    }
+
+    /* 状態異常ビジュアル */
+    .status-poison {
+      animation: poison-effect 1s ease-in-out infinite;
+    }
+
+    @keyframes poison-effect {
+      0%, 100% { filter: hue-rotate(0deg); }
+      50% { filter: hue-rotate(90deg) brightness(0.8); }
+    }
+
+    .status-burn {
+      animation: burn-effect 0.3s ease-in-out infinite;
+    }
+
+    @keyframes burn-effect {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.3) saturate(1.5); }
+    }
+
+    /* 勇者移動アニメーション用 */
+    .hero-moving {
+      animation: hero-move-bounce 0.3s ease-out;
+    }
+
+    @keyframes hero-move-bounce {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+
+    /* 一時停止ボタンの改善 */
+    .pause-btn {
+      padding: 6px 12px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .pause-btn:hover {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .pause-btn.active {
+      background: linear-gradient(135deg, rgba(78, 204, 163, 0.3) 0%, rgba(78, 204, 163, 0.1) 100%);
+      border-color: #4ecca3;
+      color: #4ecca3;
+    }
+
+    /* 一時停止オーバーレイ */
+    .pause-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 250;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: fade-in 0.3s ease-out;
+    }
+
+    @keyframes fade-in {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    .pause-content {
+      text-align: center;
+      animation: pause-zoom 0.3s ease-out;
+    }
+
+    @keyframes pause-zoom {
+      0% { opacity: 0; transform: scale(0.8); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .pause-icon {
+      font-size: 4rem;
+      margin-bottom: 15px;
+      filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.3));
+    }
+
+    .pause-text {
+      color: #fff;
+      font-size: 1.8rem;
+      margin-bottom: 25px;
+      font-weight: 600;
+    }
+
+    .resume-btn {
+      padding: 14px 40px;
+      background: linear-gradient(135deg, #4ecca3 0%, #3db892 100%);
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 20px rgba(78, 204, 163, 0.4);
+    }
+
+    .resume-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(78, 204, 163, 0.6);
+    }
+
+    /* パーティクルアニメーション */
+    @keyframes particle-float {
+      0% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0) translateY(-100px);
+      }
+    }
+
+    /* 強化エフェクト */
+    .upgrade-effect {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      background: radial-gradient(circle, rgba(255, 215, 0, 0.6) 0%, transparent 70%);
+      animation: upgrade-pulse 0.5s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes upgrade-pulse {
+      0% { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(1.5); opacity: 0; }
+    }
+
+    /* 売却エフェクト */
+    .sell-effect {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      background: radial-gradient(circle, rgba(255, 215, 0, 0.8) 0%, transparent 70%);
+      animation: sell-burst 0.4s ease-out forwards;
+      pointer-events: none;
+    }
+
+    @keyframes sell-burst {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+
+    /* 勇者HP低下時の警告 */
+    .hero-panel.danger {
+      animation: danger-pulse 0.5s ease-in-out infinite;
+      border-color: #ff3333;
+    }
+
+    @keyframes danger-pulse {
+      0%, 100% { box-shadow: 0 4px 20px rgba(233, 69, 96, 0.2); }
+      50% { box-shadow: 0 4px 30px rgba(255, 0, 0, 0.5); }
+    }
+
+    /* ショップアイテムの選択インジケーター */
+    .shop-item.selected::after {
+      content: '選択中';
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #4ecca3;
+      color: #000;
+      font-size: 0.5rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    /* 操作ヒント */
+    .hint-text {
+      font-size: 0.65rem;
+      color: #8892b0;
+      text-align: center;
+      margin-top: 8px;
+      opacity: 0.8;
+    }
+
+    /* カウントダウンが少ない時のアニメーション */
+    .countdown.urgent {
+      color: #ff6b6b;
+      animation: urgent-pulse 0.5s ease-in-out infinite;
+    }
+
+    @keyframes urgent-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+
+    /* ゴールド変化アニメーション */
+    .gold-change {
+      animation: gold-bounce 0.3s ease-out;
+    }
+
+    @keyframes gold-bounce {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); color: #ffeb3b; }
+      100% { transform: scale(1); }
+    }
+
+    /* モンスターレベル表示の改善 */
+    .monster-level {
+      background: linear-gradient(135deg, #ffd700 0%, #ff9800 100%);
+      color: #000;
+      font-size: 0.45rem;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+
+    /* 能力表示の改善 */
+    .monster-ability {
+      background: rgba(78, 204, 163, 0.3);
+      color: #4ecca3;
+      font-size: 0.45rem;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    /* 次の侵入者プレビューの改善 */
+    .next-hero-preview {
+      margin-top: 10px;
+      padding: 10px;
+      background: linear-gradient(135deg, rgba(233, 69, 96, 0.2) 0%, rgba(233, 69, 96, 0.05) 100%);
+      border-radius: 10px;
+      border: 1px solid rgba(233, 69, 96, 0.3);
+    }
+
+    .next-hero-preview .preview-label {
+      font-size: 0.65rem;
+      color: #e94560;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .next-hero-preview .preview-icon {
+      font-size: 1.8rem;
+      filter: drop-shadow(0 2px 8px rgba(233, 69, 96, 0.5));
+    }
+
+    .next-hero-preview .preview-name {
+      font-size: 0.85rem;
+      color: #fff;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .next-hero-preview .preview-desc {
+      font-size: 0.65rem;
+      color: #aaa;
+      margin-top: 2px;
+    }
+
+    .next-hero-preview.boss {
+      border-color: rgba(255, 215, 0, 0.5);
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 215, 0, 0.05) 100%);
+    }
+
+    .next-hero-preview.boss .preview-label {
+      color: #ffd700;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // ハイスコア読み込み
+    function loadHighScore() {
+      try {
+        return JSON.parse(localStorage.getItem('dungeonDefenseHighScore')) || { wave: 0, defeated: 0 }
+      } catch { return { wave: 0, defeated: 0 } }
+    }
+
+    function saveHighScore(wave, defeated) {
+      const hs = loadHighScore()
+      if (wave > hs.wave || (wave === hs.wave && defeated > hs.defeated)) {
+        localStorage.setItem('dungeonDefenseHighScore', JSON.stringify({ wave, defeated }))
+        return true
+      }
+      return false
+    }
+
+    // 実績システム
+    const achievements = [
+      { id: 'firstKill', name: '初撃破', desc: '初めて冒険者を倒した', check: (s) => s.defeatedHeroes >= 1 },
+      { id: 'wave5', name: 'Wave 5', desc: 'Wave 5に到達', check: (s) => s.wave >= 5 },
+      { id: 'wave10', name: 'Wave 10', desc: 'Wave 10に到達', check: (s) => s.wave >= 10 },
+      { id: 'combo3', name: '3コンボ', desc: '3コンボを達成', check: (s) => s.combo >= 3 },
+      { id: 'richDungeon', name: '金満魔王', desc: '500ゴールド貯める', check: (s) => s.gold >= 500 },
+      { id: 'bossSlayer', name: 'ボスキラー', desc: 'ボスを倒した', check: (s, extra) => extra === 'boss' }
+    ]
+
+    function loadAchievements() {
+      try {
+        return JSON.parse(localStorage.getItem('dungeonDefenseAchievements')) || []
+      } catch { return [] }
+    }
+
+    function unlockAchievement(id) {
+      const unlocked = loadAchievements()
+      if (unlocked.includes(id)) return false
+      unlocked.push(id)
+      localStorage.setItem('dungeonDefenseAchievements', JSON.stringify(unlocked))
+
+      const achievement = achievements.find(a => a.id === id)
+      if (achievement) {
+        showAchievementPopup(achievement)
+      }
+      return true
+    }
+
+    function showAchievementPopup(achievement) {
+      const popup = document.createElement('div')
+      popup.innerHTML = `
+        <div style="position:fixed;top:20px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#ffd700,#ff9800);padding:12px 20px;border-radius:10px;z-index:400;animation:slideDown 0.5s ease-out">
+          <div style="color:#000;font-weight:bold;font-size:0.9rem">🏆 実績解除！</div>
+          <div style="color:#333;font-size:0.8rem">${achievement.name}</div>
+        </div>
+      `
+      document.body.appendChild(popup)
+      setTimeout(() => popup.remove(), 3000)
+    }
+
+    function checkAchievements(extra = null) {
+      const unlocked = loadAchievements()
+      achievements.forEach(a => {
+        if (!unlocked.includes(a.id) && a.check(state, extra)) {
+          unlockAchievement(a.id)
+        }
+      })
+    }
+
+    // ゲーム状態保存
+    function saveGameState() {
+      const saveData = {
+        gold: state.gold,
+        wave: state.wave,
+        grid: state.grid,
+        defeatedHeroes: state.defeatedHeroes,
+        combo: state.combo,
+        lastDefeatTime: state.lastDefeatTime
+      }
+      localStorage.setItem('dungeonDefenseSave', JSON.stringify(saveData))
+    }
+
+    function loadGameState() {
+      try {
+        const saveData = JSON.parse(localStorage.getItem('dungeonDefenseSave'))
+        if (saveData && saveData.wave > 1) {
+          return saveData
+        }
+      } catch {}
+      return null
+    }
+
+    function clearGameSave() {
+      localStorage.removeItem('dungeonDefenseSave')
+    }
+
+    // オフライン報酬計算
+    function calculateOfflineReward() {
+      const lastPlayed = localStorage.getItem('dungeonDefenseLastPlayed')
+      if (!lastPlayed) {
+        localStorage.setItem('dungeonDefenseLastPlayed', Date.now().toString())
+        return 0
+      }
+
+      const elapsed = Date.now() - parseInt(lastPlayed)
+      const minutes = Math.floor(elapsed / 60000)
+      localStorage.setItem('dungeonDefenseLastPlayed', Date.now().toString())
+
+      // 最低1分、最大8時間
+      if (minutes < 1) return 0
+      const cappedMinutes = Math.min(minutes, 480)
+      return cappedMinutes * 2 // 1分あたり2ゴールド
+    }
+
+    function showOfflineReward(reward) {
+      if (reward <= 0) return
+
+      const popup = document.createElement('div')
+      popup.innerHTML = `
+        <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:350;display:flex;align-items:center;justify-content:center">
+          <div style="background:#1a1a2e;border:2px solid #ffd700;border-radius:15px;padding:25px;text-align:center">
+            <div style="font-size:2rem;margin-bottom:10px">💤</div>
+            <div style="color:#ffd700;font-size:1.2rem;margin-bottom:5px">おかえりなさい！</div>
+            <div style="color:#fff;font-size:1.5rem;margin-bottom:15px">+${reward}G</div>
+            <div style="color:#aaa;font-size:0.8rem;margin-bottom:15px">留守の間にゴールドを獲得しました</div>
+            <button onclick="this.parentElement.parentElement.remove()" style="padding:10px 25px;background:#ffd700;border:none;border-radius:8px;color:#000;font-size:1rem;cursor:pointer">
+              受け取る
+            </button>
+          </div>
+        </div>
+      `
+      document.body.appendChild(popup)
+    }
+
+    // チュートリアル
+    function showTutorial() {
+      if (localStorage.getItem('dungeonDefenseTutorial')) return
+      localStorage.setItem('dungeonDefenseTutorial', 'done')
+
+      const tutorial = document.createElement('div')
+      tutorial.innerHTML = `
+        <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.9);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px">
+          <div style="background:#1a1a2e;border:2px solid #4ecca3;border-radius:15px;padding:20px;max-width:350px;text-align:center">
+            <h2 style="color:#4ecca3;margin-bottom:15px">🏰 遊び方</h2>
+            <div style="text-align:left;font-size:0.85rem;line-height:1.6;color:#ddd">
+              <p style="margin-bottom:10px"><b style="color:#ffd700">1.</b> 下のショップからモンスターを選択</p>
+              <p style="margin-bottom:10px"><b style="color:#ffd700">2.</b> グリッドをタップして配置</p>
+              <p style="margin-bottom:10px"><b style="color:#ffd700">3.</b> 冒険者が入口から侵入！</p>
+              <p style="margin-bottom:10px"><b style="color:#ffd700">4.</b> 出口に到達される前に倒せ！</p>
+              <hr style="border-color:#333;margin:15px 0">
+              <p style="font-size:0.75rem;color:#aaa">
+                💡 モンスターをタップで強化<br>
+                💡 ダブルタップで売却(50%返金)
+              </p>
+            </div>
+            <button onclick="this.parentElement.parentElement.remove()" style="margin-top:15px;padding:12px 30px;background:#4ecca3;border:none;border-radius:8px;color:#000;font-size:1rem;cursor:pointer">
+              ゲーム開始！
+            </button>
+          </div>
+        </div>
+      `
+      document.body.appendChild(tutorial)
+    }
+
+    // ゲームの状態
+    const state = {
+      gold: 100,
+      wave: 1,
+      grid: Array(9).fill(null), // モンスター配置
+      selectedMonster: null,
+      hero: null,
+      heroPosition: -1, // 勇者の現在位置（-1=未侵入）
+      battleLog: [],
+      prepTime: 10,
+      gamePhase: 'prep', // prep, battle, result
+      gameResult: null, // victory, defeat
+      isBattling: false,
+      defeatedHeroes: 0,
+      highScore: loadHighScore(),
+      nextHeroPreview: null,
+      combo: 0,
+      lastDefeatTime: 0,
+      isPaused: false
+    }
+
+    // 入口と出口の位置
+    const ENTRANCE = 0  // 左上
+    const EXIT = 8      // 右下
+
+    // 移動経路パターン（複数パターンからランダム選択）
+    const PATH_PATTERNS = [
+      [0, 1, 2, 5, 8],       // 右→右→下→下
+      [0, 3, 6, 7, 8],       // 下→下→右→右
+      [0, 1, 4, 7, 8],       // 右→下→下→右
+      [0, 3, 4, 5, 8],       // 下→右→右→下
+      [0, 1, 4, 3, 6, 7, 8], // 長いルート
+    ]
+
+    // 経路の方向を計算
+    function getPathDirection(from, to) {
+      const diff = to - from
+      if (diff === 1) return 'right'
+      if (diff === -1) return 'left'
+      if (diff === 3) return 'down'
+      if (diff === -3) return 'up'
+      return null
+    }
+
+    // モンスターの定義
+    const monsters = {
+      slime: { name: 'スライム', icon: '🟢', hp: 30, atk: 5, price: 15, ability: null, desc: '' },
+      goblin: { name: 'ゴブリン', icon: '👺', hp: 50, atk: 10, price: 35, ability: null, desc: '' },
+      skeleton: { name: 'スケルトン', icon: '💀', hp: 40, atk: 18, price: 50, ability: 'poison', desc: '毒' },
+      golem: { name: 'ゴーレム', icon: '🗿', hp: 100, atk: 6, price: 70, ability: 'taunt', desc: '挑発' },
+      dragon: { name: 'ドラゴン', icon: '🐉', hp: 80, atk: 25, price: 120, ability: 'burn', desc: '炎' }
+    }
+
+    // トラップの定義
+    const traps = {
+      spike: { name: 'トゲ', icon: '📌', damage: 15, price: 25 },
+      fire: { name: '火炎', icon: '🔥', damage: 30, price: 50 }
+    }
+
+    // モンスターを強化
+    function upgradeMonster(index) {
+      const monster = state.grid[index]
+      if (!monster || monster.type === 'trap') return false
+
+      const upgradeCost = Math.floor(monsters[monster.type].price * 0.5)
+      if (state.gold < upgradeCost) return false
+
+      state.gold -= upgradeCost
+      monster.hp += 10
+      monster.currentHp += 10
+      monster.atk += 3
+      monster.level = (monster.level || 1) + 1
+      addLog(`⬆️ ${monster.name}を強化！Lv${monster.level}`, 'place')
+      return true
+    }
+
+    // モンスターを売却（半額返金）
+    function sellMonster(index) {
+      const monster = state.grid[index]
+      if (!monster) return false
+      // 勇者と戦闘中のマスは売却不可
+      if (state.heroPosition === index) return false
+
+      const refund = Math.floor(monsters[monster.type].price * 0.5)
+      state.gold += refund
+      state.grid[index] = null
+      addLog(`💰 ${monster.name}を売却！+${refund}G`, 'gold')
+      return true
+    }
+
+    // 勇者タイプ定義
+    const heroTypes = [
+      { name: '戦士', icon: '⚔️', hpMod: 1.2, atkMod: 1.0, speedMod: 1.0, abilities: [], desc: 'バランス型' },
+      { name: '魔法使い', icon: '🧙', hpMod: 0.7, atkMod: 1.5, speedMod: 1.0, abilities: ['pierce'], desc: '貫通攻撃' },
+      { name: 'シーフ', icon: '🗡️', hpMod: 0.8, atkMod: 0.9, speedMod: 1.5, abilities: [], desc: '高速移動' },
+      { name: '騎士', icon: '🛡️', hpMod: 1.5, atkMod: 0.8, speedMod: 0.8, abilities: ['armor'], desc: 'ダメージ軽減' },
+      { name: '狂戦士', icon: '💢', hpMod: 1.0, atkMod: 1.3, speedMod: 1.2, abilities: [], desc: '高攻撃力' }
+    ]
+
+    // 次Wave予告を生成
+    function generateNextHeroPreview(wave) {
+      const isBoss = wave % 5 === 0
+      if (isBoss) {
+        return { name: '勇者パーティ', icon: '👑', desc: '範囲攻撃+再生', isBoss: true }
+      }
+      const heroType = heroTypes[Math.floor(Math.random() * heroTypes.length)]
+      return { ...heroType, isBoss: false }
+    }
+
+    // 勇者の生成
+    function spawnHero(wave) {
+      const isBoss = wave % 5 === 0
+      // ランダムにパスを選択
+      const path = PATH_PATTERNS[Math.floor(Math.random() * PATH_PATTERNS.length)]
+      // ランダムにタイプを選択（ボス以外）
+      const heroType = isBoss ? null : heroTypes[Math.floor(Math.random() * heroTypes.length)]
+
+      // バランス調整: Wave1でも勝てるように
+      const hpBase = isBoss ? 50 : 25
+      const hpGrowth = isBoss ? 15 : 10
+      const atkBase = isBoss ? 10 : 6
+      const atkGrowth = isBoss ? 4 : 3
+
+      // タイプ補正
+      const hpMod = heroType ? heroType.hpMod : 1.0
+      const atkMod = heroType ? heroType.atkMod : 1.0
+      const speedMod = heroType ? heroType.speedMod : 1.0
+
+      // 速度: 高Waveほど移動が速い（1=通常、2=2倍速）
+      const baseSpeed = isBoss ? 1 : Math.min(2, 1 + Math.floor(wave / 8) * 0.5)
+      const speed = baseSpeed * speedMod
+
+      // ボス特殊能力 / タイプ能力
+      const abilities = isBoss ? ['multiAttack', 'regen'] : (heroType ? heroType.abilities : [])
+
+      const hp = Math.floor((hpBase + wave * hpGrowth) * hpMod)
+      const atk = Math.floor((atkBase + wave * atkGrowth) * atkMod)
+
+      return {
+        name: isBoss ? '勇者パーティ' : `${heroType.name}Lv${wave}`,
+        icon: isBoss ? '👑' : heroType.icon,
+        hp: hp,
+        maxHp: hp,
+        atk: atk,
+        reward: 20 + wave * 10,
+        speed: speed,
+        moveCounter: 0,
+        abilities: abilities,
+        isBoss: isBoss,
+        heroType: heroType ? heroType.name : 'boss',
+        pathIndex: 0,
+        path: path
+      }
+    }
+
+    // モンスターを配置（戦闘中も配置可能）
+    function placeMonster(index, monsterType) {
+      if (state.grid[index] !== null) return false
+      if (!monsters[monsterType]) return false
+      if (state.gold < monsters[monsterType].price) return false
+      // 勇者がいるマスには配置不可
+      if (state.heroPosition === index) return false
+
+      state.gold -= monsters[monsterType].price
+      state.grid[index] = {
+        ...monsters[monsterType],
+        type: monsterType,
+        currentHp: monsters[monsterType].hp,
+        ability: monsters[monsterType].ability
+      }
+      const abilityText = monsters[monsterType].desc ? ` [${monsters[monsterType].desc}]` : ''
+      addLog(`${monsters[monsterType].icon} ${monsters[monsterType].name}${abilityText}を配置！`, 'place')
+      // 配置エフェクトを追加
+      setTimeout(() => showPlaceEffect(index), 50)
+      return true
+    }
+
+    // バトルログに追加
+    function addLog(message, type = '') {
+      state.battleLog.unshift({ message, type, time: Date.now() })
+      if (state.battleLog.length > 20) {
+        state.battleLog.pop()
+      }
+    }
+
+    // 隣接マスのインデックスを取得
+    function getAdjacentIndexes(index) {
+      const adjacent = []
+      const row = Math.floor(index / 3)
+      const col = index % 3
+      if (row > 0) adjacent.push(index - 3) // 上
+      if (row < 2) adjacent.push(index + 3) // 下
+      if (col > 0) adjacent.push(index - 1) // 左
+      if (col < 2) adjacent.push(index + 1) // 右
+      return adjacent
+    }
+
+    // ダメージポップアップ（改善版）
+    function showDamage(cellIndex, damage, isHeroDamage, isCritical = false) {
+      const cell = document.querySelector(`[data-index="${cellIndex}"]`)
+      if (!cell) return
+      const rect = cell.getBoundingClientRect()
+      const popup = document.createElement('div')
+
+      // クリティカルダメージ判定
+      const criticalClass = isCritical || damage >= 20 ? ' critical' : ''
+      popup.className = `damage-popup ${isHeroDamage ? 'hero-damage' : 'monster-damage'}${criticalClass}`
+      popup.textContent = isHeroDamage ? `+${damage}` : `-${damage}`
+
+      // ランダムな位置ずれで視覚的バリエーション
+      const offsetX = (Math.random() - 0.5) * 30
+      popup.style.left = `${rect.left + rect.width/2 + offsetX}px`
+      popup.style.top = `${rect.top}px`
+      document.body.appendChild(popup)
+      setTimeout(() => popup.remove(), 1000)
+
+      // 大ダメージ時は画面シェイク
+      if (damage >= 15) {
+        const app = document.getElementById('app')
+        app.classList.add('shake')
+        setTimeout(() => app.classList.remove('shake'), 400)
+      }
+    }
+
+    // Wave開始演出
+    function showWaveStart(wave, heroName) {
+      const overlay = document.createElement('div')
+      overlay.className = 'wave-start-overlay'
+      overlay.innerHTML = `
+        <div class="wave-start-text">WAVE ${wave}</div>
+        <div class="wave-start-sub">${heroName} 侵入！</div>
+      `
+      document.body.appendChild(overlay)
+      setTimeout(() => overlay.remove(), 2000)
+
+      // 警告フラッシュ
+      showWarningFlash()
+    }
+
+    // 警告フラッシュ（勇者侵入時）
+    function showWarningFlash() {
+      const flash = document.createElement('div')
+      flash.className = 'warning-flash'
+      document.body.appendChild(flash)
+      setTimeout(() => flash.remove(), 1000)
+    }
+
+    // モンスター配置エフェクト
+    function showPlaceEffect(cellIndex) {
+      const cell = document.querySelector(`[data-index="${cellIndex}"]`)
+      if (!cell) return
+      const effect = document.createElement('div')
+      effect.className = 'place-effect'
+      cell.appendChild(effect)
+      setTimeout(() => effect.remove(), 600)
+    }
+
+    // ゴールド獲得エフェクト
+    function showGoldEffect(amount, x, y) {
+      const popup = document.createElement('div')
+      popup.className = 'gold-popup'
+      popup.textContent = `+${amount}G`
+      popup.style.left = `${x || window.innerWidth / 2}px`
+      popup.style.top = `${y || 100}px`
+      document.body.appendChild(popup)
+      setTimeout(() => popup.remove(), 1500)
+    }
+
+    // コンボ演出
+    function showComboEffect(combo) {
+      if (combo < 2) return
+      const display = document.createElement('div')
+      display.className = 'combo-display'
+      display.textContent = `${combo} COMBO!`
+      document.body.appendChild(display)
+      setTimeout(() => display.remove(), 1000)
+    }
+
+    // 攻撃エフェクト（攻撃線）
+    function showAttackEffect(fromIndex, toIndex) {
+      const fromCell = document.querySelector(`[data-index="${fromIndex}"]`)
+      const toCell = document.querySelector(`[data-index="${toIndex}"]`)
+      if (!fromCell || !toCell) return
+
+      const fromRect = fromCell.getBoundingClientRect()
+      const toRect = toCell.getBoundingClientRect()
+
+      const line = document.createElement('div')
+      line.className = 'attack-line'
+
+      const fromX = fromRect.left + fromRect.width / 2
+      const fromY = fromRect.top + fromRect.height / 2
+      const toX = toRect.left + toRect.width / 2
+      const toY = toRect.top + toRect.height / 2
+
+      const angle = Math.atan2(toY - fromY, toX - fromX) * 180 / Math.PI
+      const distance = Math.sqrt(Math.pow(toX - fromX, 2) + Math.pow(toY - fromY, 2))
+
+      line.style.left = `${fromX}px`
+      line.style.top = `${fromY}px`
+      line.style.width = `${distance}px`
+      line.style.transform = `rotate(${angle}deg)`
+      document.body.appendChild(line)
+      setTimeout(() => line.remove(), 300)
+    }
+
+    // 勝利/敗北演出の強化
+    function showGameResult(isVictory) {
+      // 背景にパーティクル追加
+      for (let i = 0; i < 20; i++) {
+        setTimeout(() => {
+          const particle = document.createElement('div')
+          particle.style.cssText = `
+            position: fixed;
+            left: ${Math.random() * 100}%;
+            top: ${Math.random() * 100}%;
+            width: 10px;
+            height: 10px;
+            background: ${isVictory ? '#4ecca3' : '#e94560'};
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 195;
+            animation: particle-float 2s ease-out forwards;
+          `
+          document.body.appendChild(particle)
+          setTimeout(() => particle.remove(), 2000)
+        }, i * 50)
+      }
+    }
+
+    // 勇者移動アニメーション
+    function animateHeroMove(fromIndex, toIndex) {
+      const toCell = document.querySelector(`[data-index="${toIndex}"]`)
+      if (toCell) {
+        toCell.classList.add('hero-moving')
+        setTimeout(() => toCell.classList.remove('hero-moving'), 300)
+      }
+    }
+
+    // 状態異常ビジュアル追加
+    function applyStatusEffect(cellIndex, effectType) {
+      const cell = document.querySelector(`[data-index="${cellIndex}"]`)
+      if (!cell) return
+
+      if (effectType === 'poison') {
+        cell.classList.add('status-poison')
+        setTimeout(() => cell.classList.remove('status-poison'), 1000)
+      } else if (effectType === 'burn') {
+        cell.classList.add('status-burn')
+        setTimeout(() => cell.classList.remove('status-burn'), 1000)
+      }
+    }
+
+    // 戦闘処理
+    function processBattle() {
+      if (state.gamePhase === 'result') return
+
+      // 準備フェーズ
+      if (state.gamePhase === 'prep') {
+        if (state.prepTime > 0) {
+          state.prepTime--
+          if (state.prepTime === 0) {
+            state.gamePhase = 'battle'
+            state.hero = spawnHero(state.wave)
+            state.heroPosition = -1
+            addLog(`⚠️ Wave ${state.wave}: ${state.hero.name}が迷宮に侵入！`, 'damage')
+            // Wave開始演出を追加
+            showWaveStart(state.wave, state.hero.name)
+          }
+        }
+        return
+      }
+
+      if (!state.hero || state.isBattling) return
+
+      // 勇者の行動
+      const currentPos = state.heroPosition
+      const monster = currentPos >= 0 ? state.grid[currentPos] : null
+
+      // 同じマスにモンスターがいたら戦闘
+      if (monster && monster.currentHp > 0) {
+        state.isBattling = true
+
+        // ボス能力: 全体攻撃
+        if (state.hero.abilities.includes('multiAttack')) {
+          // 隣接マスのモンスターにもダメージ
+          const adjacentIndexes = getAdjacentIndexes(currentPos)
+          adjacentIndexes.forEach(idx => {
+            const adjMonster = state.grid[idx]
+            if (adjMonster && adjMonster.currentHp > 0) {
+              const splashDmg = Math.floor(state.hero.atk * 0.5)
+              adjMonster.currentHp -= splashDmg
+              addLog(`💥 ${adjMonster.name}に範囲${splashDmg}ダメージ！`, 'damage')
+              showDamage(idx, splashDmg, false)
+              if (adjMonster.currentHp <= 0) {
+                state.grid[idx] = null
+              }
+            }
+          })
+        }
+
+        // 勇者の攻撃
+        monster.currentHp -= state.hero.atk
+        addLog(`⚔️ ${state.hero.name}が${monster.name}に${state.hero.atk}ダメージ！`, 'damage')
+        showDamage(currentPos, state.hero.atk, false)
+
+        // モンスターの反撃
+        setTimeout(() => {
+          if (monster.currentHp > 0) {
+            // 騎士の「armor」: ダメージ30%軽減
+            let damage = monster.atk
+            if (state.hero.abilities.includes('armor')) {
+              damage = Math.floor(damage * 0.7)
+              addLog(`🛡️ 騎士の鎧が${Math.floor(monster.atk * 0.3)}軽減！`, '')
+            }
+            state.hero.hp -= damage
+            addLog(`🛡️ ${monster.name}が反撃！${damage}ダメージ！`, 'damage')
+            showDamage(currentPos, damage, true)
+
+            // スケルトンの「poison」: 毒ダメージ
+            if (monster.ability === 'poison') {
+              const poisonDmg = 3
+              state.hero.hp -= poisonDmg
+              addLog(`☠️ 毒！${poisonDmg}追加ダメージ！`, 'damage')
+              // 毒の視覚エフェクト
+              applyStatusEffect(currentPos, 'poison')
+            }
+
+            // ドラゴンの「burn」: 炎上ダメージ
+            if (monster.ability === 'burn') {
+              const burnDmg = Math.floor(monster.atk * 0.3)
+              state.hero.hp -= burnDmg
+              addLog(`🔥 炎上！${burnDmg}追加ダメージ！`, 'damage')
+              // 炎上の視覚エフェクト
+              applyStatusEffect(currentPos, 'burn')
+            }
+          }
+
+          // モンスター死亡チェック
+          if (monster.currentHp <= 0) {
+            addLog(`💀 ${monster.name}が倒れた！`, '')
+            state.grid[currentPos] = null
+
+            // 魔法使いの「pierce」: 貫通ダメージ
+            if (state.hero && state.hero.abilities.includes('pierce')) {
+              const nextPathIdx = state.hero.pathIndex + 1
+              if (nextPathIdx < state.hero.path.length) {
+                const nextPos = state.hero.path[nextPathIdx]
+                const nextMonster = state.grid[nextPos]
+                if (nextMonster && nextMonster.currentHp > 0) {
+                  const pierceDmg = Math.floor(state.hero.atk * 0.5)
+                  nextMonster.currentHp -= pierceDmg
+                  addLog(`✨ 魔法が貫通！${nextMonster.name}に${pierceDmg}ダメージ！`, 'damage')
+                  showDamage(nextPos, pierceDmg, false)
+                  if (nextMonster.currentHp <= 0) {
+                    state.grid[nextPos] = null
+                  }
+                }
+              }
+            }
+          }
+
+          // ボス能力: 再生
+          if (state.hero && state.hero.abilities.includes('regen') && state.hero.hp > 0) {
+            const heal = Math.floor(state.hero.maxHp * 0.05)
+            state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + heal)
+            addLog(`💚 ${state.hero.name}が${heal}回復！`, 'gold')
+          }
+
+          // 勇者死亡チェック
+          if (state.hero && state.hero.hp <= 0) {
+            heroDefeated()
+          }
+
+          state.isBattling = false
+          render()
+        }, 400)
+        return
+      }
+
+      // モンスターがいない or 倒した → 移動
+      moveHero()
+    }
+
+    // 勇者の移動
+    function moveHero() {
+      if (!state.hero) return
+
+      // 速度処理: カウンターを加算し、1以上になったら移動
+      state.hero.moveCounter += state.hero.speed
+
+      while (state.hero.moveCounter >= 1) {
+        state.hero.moveCounter -= 1
+        state.hero.pathIndex++
+
+        if (state.hero.pathIndex >= state.hero.path.length) {
+          // 出口に到達 → プレイヤーの負け
+          heroEscaped()
+          return
+        }
+
+        state.heroPosition = state.hero.path[state.hero.pathIndex]
+
+        // 移動先にモンスターがいたら戦闘開始のため移動を止める
+        const monster = state.grid[state.heroPosition]
+        if (monster && monster.currentHp > 0) {
+          state.hero.moveCounter = 0 // 戦闘中は速度リセット
+          break
+        }
+      }
+
+      addLog(`👣 ${state.hero.name}が移動...`, 'move')
+      render()
+    }
+
+    // 勇者を倒した
+    function heroDefeated() {
+      const now = Date.now()
+      const timeSinceLastDefeat = now - state.lastDefeatTime
+
+      // コンボ判定（15秒以内に倒すとコンボ継続）
+      if (timeSinceLastDefeat < 15000 && state.lastDefeatTime > 0) {
+        state.combo++
+      } else {
+        state.combo = 1
+      }
+      state.lastDefeatTime = now
+
+      // コンボボーナス計算
+      const comboBonus = state.combo > 1 ? Math.floor(state.hero.reward * (state.combo - 1) * 0.2) : 0
+      const bossBonus = state.wave % 5 === 0 ? state.hero.reward : 0
+      const totalReward = state.hero.reward + comboBonus + bossBonus
+
+      state.gold += totalReward
+      state.defeatedHeroes++
+      addLog(`🎉 ${state.hero.name}を倒した！ +${state.hero.reward}G`, 'gold')
+      // ゴールド獲得エフェクト
+      showGoldEffect(totalReward)
+
+      if (state.combo > 1) {
+        addLog(`🔥 ${state.combo}コンボ！ +${comboBonus}G`, 'gold')
+        // コンボ演出
+        showComboEffect(state.combo)
+      }
+      if (bossBonus > 0) {
+        addLog(`🏆 ボスボーナス！ +${bossBonus}G`, 'gold')
+        checkAchievements('boss')
+      }
+
+      // 実績チェック
+      checkAchievements()
+
+      // 生存モンスターのHP回復
+      state.grid.forEach(m => {
+        if (m && m.currentHp > 0) {
+          m.currentHp = Math.min(m.hp, m.currentHp + Math.floor(m.hp * 0.3))
+        }
+      })
+
+      state.hero = null
+      state.heroPosition = -1
+      state.wave++
+      // 難易度調整: Wave進むごとに準備時間減少（最低6秒）
+      state.prepTime = Math.max(6, 10 - Math.floor(state.wave / 3))
+      state.gamePhase = 'prep'
+      state.nextHeroPreview = generateNextHeroPreview(state.wave)
+      addLog(`📢 Wave ${state.wave} まで準備せよ！`, '')
+
+      // 自動セーブ
+      saveGameState()
+    }
+
+    // 勇者が逃げた（出口到達）
+    function heroEscaped() {
+      addLog(`💔 ${state.hero.name}がダンジョンを突破した...`, 'damage')
+      state.gamePhase = 'result'
+      state.gameResult = 'defeat'
+      // 敗北演出
+      showGameResult(false)
+      // ハイスコア保存
+      const isNewRecord = saveHighScore(state.wave, state.defeatedHeroes)
+      if (isNewRecord) {
+        state.highScore = loadHighScore()
+        addLog(`🏆 新記録！Wave ${state.wave}`, 'gold')
+      }
+      // セーブクリア（ゲームオーバー）
+      clearGameSave()
+    }
+
+    // 放置報酬
+    function calculateIdleReward() {
+      const activeMonsters = state.grid.filter(m => m !== null)
+      return Math.floor(activeMonsters.length * 1.5)
+    }
+
+    // 画面描画
+    function render() {
+      const app = document.getElementById('app')
+
+      app.innerHTML = `
+        <div class="header" style="display:flex;align-items:center;justify-content:center;gap:15px">
+          <h1>🏰 ダンジョンディフェンス</h1>
+          ${state.gamePhase !== 'result' ? `
+            <button onclick="state.isPaused = !state.isPaused; render()" style="padding:5px 10px;background:${state.isPaused ? '#4ecca3' : '#333'};border:1px solid #666;border-radius:5px;color:#fff;font-size:0.8rem;cursor:pointer">
+              ${state.isPaused ? '▶️' : '⏸️'}
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="status">
+          <div class="status-item">
+            <div class="status-label">ゴールド</div>
+            <div class="status-value">${state.gold}G</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">Wave</div>
+            <div class="status-value">${state.wave}</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">撃破</div>
+            <div class="status-value">${state.defeatedHeroes}</div>
+          </div>
+          <div class="status-item">
+            <div class="status-label">最高</div>
+            <div class="status-value" style="color:#ff6b6b">W${state.highScore.wave}</div>
+          </div>
+          ${state.combo > 1 ? `
+          <div class="status-item">
+            <div class="status-label">コンボ</div>
+            <div class="status-value" style="color:#ff9800">${state.combo}x</div>
+          </div>
+          ` : ''}
+        </div>
+
+        ${state.gamePhase === 'prep' ? `
+          <div class="prep-timer">
+            <h3>⏰ 準備時間</h3>
+            <div class="countdown">${state.prepTime}</div>
+            ${state.nextHeroPreview ? `
+              <div style="margin-top:8px;padding:8px;background:rgba(233,69,96,0.2);border-radius:8px">
+                <div style="font-size:0.7rem;color:#e94560">次の侵入者</div>
+                <div style="font-size:1.5rem">${state.nextHeroPreview.icon}</div>
+                <div style="font-size:0.8rem;color:#fff">${state.nextHeroPreview.name}</div>
+                <div style="font-size:0.65rem;color:#aaa">${state.nextHeroPreview.desc}</div>
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        ${state.hero ? `
+          <div class="hero-panel">
+            <div class="hero-panel-icon">${state.hero.icon}</div>
+            <div class="hero-panel-info">
+              <div class="hero-panel-name">${state.hero.name}</div>
+              <div class="hero-panel-hp">
+                <div class="hero-panel-hp-fill" style="width: ${Math.max(0, state.hero.hp / state.hero.maxHp * 100)}%"></div>
+              </div>
+              <div class="hero-panel-stats">
+                HP ${state.hero.hp}/${state.hero.maxHp} | ATK ${state.hero.atk} | SPD ${state.hero.speed.toFixed(1)}x | 報酬 ${state.hero.reward}G
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="dungeon-container">
+          <div class="dungeon-label">
+            <span>🚪 入口</span>
+            <span>出口 🚪</span>
+          </div>
+          <div class="dungeon-grid">
+            ${state.grid.map((cell, i) => {
+              const hasHero = state.heroPosition === i
+              const isEntrance = i === ENTRANCE
+              const isExit = i === EXIT
+              const isBattle = hasHero && cell && cell.currentHp > 0
+
+              // 現在の勇者のパス上かどうか
+              const currentPath = state.hero ? state.hero.path : PATH_PATTERNS[0]
+              const isOnPath = currentPath.includes(i)
+              const pathIdx = currentPath.indexOf(i)
+              const nextInPath = pathIdx >= 0 && pathIdx < currentPath.length - 1 ? currentPath[pathIdx + 1] : null
+              const pathDir = nextInPath !== null ? getPathDirection(i, nextInPath) : null
+
+              let cellClass = 'grid-cell'
+              if (cell) cellClass += ' has-monster'
+              if (hasHero) cellClass += ' has-hero'
+              if (isEntrance) cellClass += ' is-entrance'
+              if (isExit) cellClass += ' is-exit'
+              if (isBattle) cellClass += ' battle'
+              if (isOnPath && !hasHero) cellClass += ' on-path'
+
+              return `
+                <div class="${cellClass}" data-index="${i}">
+                  ${isEntrance ? '<span class="cell-label">入口</span>' : ''}
+                  ${isExit ? '<span class="cell-label">出口</span>' : ''}
+                  ${pathDir && isOnPath ? `<span class="path-arrow ${pathDir}">${pathDir === 'right' ? '→' : pathDir === 'down' ? '↓' : pathDir === 'left' ? '←' : '↑'}</span>` : ''}
+                  <div class="cell-content">
+                    <div class="cell-icons">
+                      ${cell ? `<span>${cell.icon}</span>` : ''}
+                      ${hasHero && state.hero ? `<span>${state.hero.icon}</span>` : ''}
+                    </div>
+                    ${cell ? `
+                      <div class="monster-hp-bar">
+                        <div class="monster-hp-fill ${cell.currentHp / cell.hp < 0.3 ? 'low' : cell.currentHp / cell.hp < 0.6 ? 'medium' : ''}" style="width: ${Math.max(0, cell.currentHp / cell.hp * 100)}%"></div>
+                      </div>
+                      <div style="font-size:0.5rem;display:flex;gap:2px;align-items:center">
+                        ${cell.level > 1 ? `<span style="color:#ffd700">Lv${cell.level}</span>` : ''}
+                        ${cell.ability ? `<span style="color:#4ecca3">${monsters[cell.type].desc}</span>` : ''}
+                      </div>
+                    ` : ''}
+                    ${hasHero && state.hero ? `
+                      <span class="hero-stats">HP${state.hero.hp}</span>
+                    ` : ''}
+                  </div>
+                </div>
+              `
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="shop">
+          <h3>🛒 タップ:強化 / ダブルタップ:売却(50%)</h3>
+          <div class="shop-items">
+            ${Object.entries(monsters).map(([type, m]) => `
+              <div class="shop-item ${state.selectedMonster === type ? 'selected' : ''} ${state.gold < m.price ? 'cant-afford' : ''}" data-type="${type}">
+                <div class="shop-item-icon">${m.icon}</div>
+                <div class="shop-item-name">${m.name}</div>
+                <div class="shop-item-stats">HP${m.hp} ATK${m.atk}</div>
+                ${m.desc ? `<div style="font-size:0.5rem;color:#4ecca3">${m.desc}</div>` : ''}
+                <div class="shop-item-price">${m.price}G</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="battle-log">
+          ${state.battleLog.slice(0, 8).map(log => `
+            <div class="log-entry log-${log.type}">${log.message}</div>
+          `).join('')}
+        </div>
+
+        ${state.isPaused ? `
+          <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:250;display:flex;align-items:center;justify-content:center">
+            <div style="text-align:center">
+              <div style="font-size:3rem;margin-bottom:10px">⏸️</div>
+              <div style="color:#fff;font-size:1.5rem;margin-bottom:20px">一時停止中</div>
+              <button onclick="state.isPaused = false; render()" style="padding:12px 30px;background:#4ecca3;border:none;border-radius:8px;color:#000;font-size:1rem;cursor:pointer">
+                再開
+              </button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${state.gamePhase === 'result' ? `
+          <div class="game-result ${state.gameResult}">
+            <h2>${state.gameResult === 'victory' ? '🎉 勝利！' : '💔 敗北...'}</h2>
+            ${state.wave >= state.highScore.wave ? '<p style="color:#ffd700;font-size:1.2rem;margin-bottom:10px">🏆 NEW RECORD!</p>' : ''}
+            <p style="margin-bottom:10px;color:#aaa">
+              Wave ${state.wave} | 撃破 ${state.defeatedHeroes}体 | 獲得 ${state.gold}G
+            </p>
+            <p style="margin-bottom:20px;color:#888;font-size:0.9rem">
+              最高記録: Wave ${state.highScore.wave} (${state.highScore.defeated}体撃破)
+            </p>
+            <button onclick="restartGame()">もう一度プレイ</button>
+          </div>
+        ` : ''}
+      `
+
+      setupEventListeners()
+    }
+
+    // イベントリスナー
+    function setupEventListeners() {
+      document.querySelectorAll('.grid-cell').forEach(cell => {
+        cell.addEventListener('click', () => {
+          const index = parseInt(cell.dataset.index)
+          const existing = state.grid[index]
+
+          if (existing && existing.type !== 'trap') {
+            // 既存モンスターをクリック → 強化
+            if (upgradeMonster(index)) {
+              render()
+            }
+          } else if (state.selectedMonster && !existing) {
+            // 空マスをクリック → 配置
+            if (placeMonster(index, state.selectedMonster)) {
+              render()
+            }
+          }
+        })
+
+        // ダブルクリックで売却
+        cell.addEventListener('dblclick', () => {
+          const index = parseInt(cell.dataset.index)
+          if (state.grid[index]) {
+            if (sellMonster(index)) {
+              render()
+            }
+          }
+        })
+      })
+
+      document.querySelectorAll('.shop-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const type = item.dataset.type
+          if (state.gold >= monsters[type].price) {
+            state.selectedMonster = type
+            render()
+          }
+        })
+      })
+    }
+
+    // ゲームリスタート
+    function restartGame() {
+      state.gold = 100
+      state.wave = 1
+      state.grid = Array(9).fill(null)
+      state.selectedMonster = null
+      state.hero = null
+      state.heroPosition = -1
+      state.battleLog = []
+      state.prepTime = 10
+      state.gamePhase = 'prep'
+      state.gameResult = null
+      state.isBattling = false
+      state.defeatedHeroes = 0
+      state.nextHeroPreview = generateNextHeroPreview(1)
+      addLog('🏰 ダンジョンへようこそ！', '')
+      addLog('モンスターを配置して冒険者を倒せ！', '')
+      render()
+    }
+
+    // ゲーム開始
+    function init() {
+      // セーブデータロード
+      const savedGame = loadGameState()
+      if (savedGame) {
+        state.gold = savedGame.gold
+        state.wave = savedGame.wave
+        state.grid = savedGame.grid
+        state.defeatedHeroes = savedGame.defeatedHeroes
+        state.combo = savedGame.combo || 0
+        state.lastDefeatTime = savedGame.lastDefeatTime || 0
+        addLog('💾 セーブデータをロードしました', 'gold')
+      }
+
+      // オフライン報酬
+      const offlineReward = calculateOfflineReward()
+      if (offlineReward > 0) {
+        state.gold += offlineReward
+        setTimeout(() => showOfflineReward(offlineReward), 500)
+      }
+
+      showTutorial()
+      addLog('🏰 ダンジョンへようこそ！', '')
+      addLog('モンスターを配置して冒険者を倒せ！', '')
+      state.nextHeroPreview = generateNextHeroPreview(state.wave)
+      render()
+
+      // メインループ（1秒ごと）
+      setInterval(() => {
+        // ポーズ中はスキップ
+        if (state.isPaused) return
+
+        // 放置報酬
+        if (state.gamePhase === 'prep') {
+          const idleReward = calculateIdleReward()
+          if (idleReward > 0) {
+            state.gold += idleReward
+          }
+        }
+
+        // 最終プレイ時刻を更新＆自動セーブ（30秒ごと）
+        if (Date.now() % 30000 < 1000) {
+          localStorage.setItem('dungeonDefenseLastPlayed', Date.now().toString())
+          if (state.gamePhase !== 'result') {
+            saveGameState()
+          }
+        }
+
+        processBattle()
+        render()
+      }, 1000)
+    }
+
+    init()
+  </script>
+</body>
+</html>
