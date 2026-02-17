@@ -28,6 +28,19 @@ body {
   color: #e94560;
 }
 
+.wave-display {
+  font-size: 1.1rem;
+  color: #ffd700;
+  margin-top: 4px;
+  font-weight: bold;
+}
+
+.wave-detail {
+  font-size: 0.8rem;
+  color: #aaa;
+  font-weight: normal;
+}
+
 /* ステータス表示 */
 .status {
   display: flex;
@@ -59,6 +72,24 @@ body {
 
 .status-value.treasure {
   color: #00bfff;
+}
+
+/* 財宝バー */
+.treasure-bar {
+  width: 60px;
+  height: 4px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  margin: 4px auto 0;
+  overflow: hidden;
+}
+
+.treasure-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff4444, #00bfff);
+  border-radius: 2px;
+  transition: width 0.3s;
 }
 
 /* ダンジョンセクション */
@@ -113,6 +144,12 @@ body {
   animation: pulse 1s infinite;
 }
 
+.grid-cell.cell-selected {
+  border-color: #ffd700;
+  background: rgba(255, 215, 0, 0.15);
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+}
+
 @keyframes pulse {
   0%, 100% { box-shadow: 0 0 5px rgba(255, 107, 107, 0.5); }
   50% { box-shadow: 0 0 15px rgba(255, 107, 107, 0.8); }
@@ -121,6 +158,11 @@ body {
 .cell-monsters {
   font-size: 1.2rem;
   min-height: 1.5rem;
+}
+
+.empty-cell {
+  font-size: 0.7rem;
+  color: #444;
 }
 
 .cell-hero {
@@ -137,6 +179,95 @@ body {
   position: absolute;
   bottom: 3px;
   right: 5px;
+}
+
+/* 強化パネル */
+.upgrade-panel {
+  background: rgba(255, 215, 0, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 15px;
+}
+
+.upgrade-panel h3 {
+  font-size: 0.8rem;
+  color: #ffd700;
+  margin-bottom: 8px;
+}
+
+.upgrade-empty {
+  color: #666;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.upgrade-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
+.upgrade-item.disabled {
+  opacity: 0.5;
+}
+
+.upgrade-icon {
+  font-size: 1.2rem;
+}
+
+.upgrade-name {
+  font-size: 0.75rem;
+  color: #ccc;
+  min-width: 55px;
+}
+
+.upgrade-stats {
+  font-size: 0.6rem;
+  color: #888;
+  min-width: 60px;
+}
+
+.upgrade-hp-bar {
+  flex: 1;
+  height: 4px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.upgrade-hp-fill {
+  display: block;
+  height: 100%;
+  background: #4ecca3;
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+
+.upgrade-btn {
+  font-size: 0.65rem;
+  padding: 3px 8px;
+  background: #ffd700;
+  color: #1a1a2e;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.upgrade-btn:hover {
+  background: #ffed4a;
+}
+
+.upgrade-btn.disabled {
+  background: #555;
+  color: #999;
+  cursor: default;
 }
 
 /* 勇者表示エリア */
@@ -157,16 +288,42 @@ body {
 .hero-info {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .hero {
   font-size: 1.2rem;
 }
 
-.hero-hp {
-  font-size: 0.85rem;
-  color: #ff6b6b;
+.hero-hp-bar {
+  height: 14px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 7px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hero-hp-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff4444, #ff6b6b);
+  border-radius: 7px;
+  transition: width 0.3s;
+}
+
+.hero-hp-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.6rem;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+}
+
+.hero-status {
+  font-size: 0.8rem;
+  color: #aaa;
 }
 
 .hero-waiting {
@@ -185,6 +342,11 @@ body {
   font-size: 0.8rem;
   color: #aaa;
   margin-bottom: 10px;
+}
+
+.shop-hint {
+  font-size: 0.65rem;
+  color: #666;
 }
 
 .shop-items {
@@ -248,7 +410,7 @@ body {
   background: rgba(0, 0, 0, 0.3);
   border-radius: 10px;
   padding: 10px;
-  max-height: 120px;
+  max-height: 150px;
   overflow-y: auto;
   font-size: 0.75rem;
 }
@@ -260,6 +422,71 @@ body {
 
 .log-entry:last-child {
   border-bottom: none;
+}
+
+.log-entry.log-wave {
+  color: #ffd700;
+  font-weight: bold;
+}
+
+.log-entry.log-kill {
+  color: #4ecca3;
+}
+
+.log-entry.log-death {
+  color: #ff6b6b;
+}
+
+/* 放置収入 */
+.idle-info {
+  text-align: center;
+  font-size: 0.7rem;
+  color: #666;
+  margin-top: 10px;
+}
+
+/* ゲームオーバー画面 */
+.game-over-screen {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.game-over-screen h1 {
+  font-size: 2rem;
+  color: #e94560;
+  margin-bottom: 30px;
+}
+
+.game-over-stats {
+  margin-bottom: 30px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 20px;
+  font-size: 1.1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.stat-value {
+  color: #ffd700;
+  font-weight: bold;
+}
+
+.retry-btn {
+  padding: 12px 40px;
+  font-size: 1.1rem;
+  background: #e94560;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.retry-btn:hover {
+  background: #ff6b8a;
 }
 
 /* スクロールバー */

@@ -4,18 +4,25 @@ const MAX_SLOTS = 5  // 1マスあたりの最大スロット数
 // ==================== ゲームの状態 ====================
 export const state = {
   gold: 50,
-  dungeonValue: 100,  // ダンジョンの価値（勇者の強さに影響）
-  treasure: 100,      // 財宝の量
-  grid: Array(9).fill(null).map(() => []),  // 各マスは配列（複数モンスター）
+  dungeonValue: 100,
+  treasure: 100,
+  grid: Array(9).fill(null).map(() => []),
   selectedMonster: null,
   hero: null,
   battleLog: [],
-  lastPlayedAt: Date.now()
+  lastPlayedAt: Date.now(),
+  // v2: ウェーブシステム
+  wave: 1,
+  heroesThisWave: 0,
+  heroesPerWave: 3,   // 1ウェーブあたりの勇者数
+  waveState: 'active', // active, intermission
+  intermissionTicks: 0,
+  totalKills: 0,
+  gameOver: false
 }
 
 // ==================== モンスター定義 ====================
 export const monsters = {
-  // 無料雑魚
   imp: {
     name: 'インプ',
     icon: '👿',
@@ -25,7 +32,6 @@ export const monsters = {
     slotSize: 1,
     desc: '無料の雑魚'
   },
-  // 有料モンスター
   slime: {
     name: 'スライム',
     icon: '🟢',
@@ -53,7 +59,6 @@ export const monsters = {
     slotSize: 1,
     desc: '耐久型'
   },
-  // ボスモンスター（3スロット消費）
   ogre: {
     name: 'オーガ',
     icon: '👹',
@@ -79,97 +84,155 @@ export function getRemainingSlots(cellIndex) {
 export function placeMonster(cellIndex, monsterType) {
   const monsterDef = monsters[monsterType]
   if (!monsterDef) return false
-
-  // ゴールドチェック
   if (state.gold < monsterDef.price) return false
-
-  // スロットチェック
   if (getRemainingSlots(cellIndex) < monsterDef.slotSize) return false
 
-  // 配置
   state.gold -= monsterDef.price
   state.grid[cellIndex].push({
     ...monsterDef,
     type: monsterType,
-    currentHp: monsterDef.hp
+    currentHp: monsterDef.hp,
+    level: 1
   })
 
   return true
 }
 
+// ==================== モンスター強化 ====================
+export function getUpgradeCost(monster) {
+  // レベルが上がるほどコスト増加
+  const basePrice = monsters[monster.type]?.price || 10
+  return Math.floor(basePrice * 0.5 * monster.level)
+}
+
+export function upgradeMonster(cellIndex, monsterIndex) {
+  const cell = state.grid[cellIndex]
+  if (!cell || monsterIndex >= cell.length) return false
+
+  const monster = cell[monsterIndex]
+  const cost = getUpgradeCost(monster)
+  if (state.gold < cost) return false
+
+  state.gold -= cost
+  monster.level++
+  // レベルごとにHP+20%, ATK+15%
+  const baseDef = monsters[monster.type]
+  monster.hp = Math.floor(baseDef.hp * (1 + monster.level * 0.2))
+  monster.atk = Math.floor(baseDef.atk * (1 + monster.level * 0.15))
+  monster.currentHp = monster.hp  // 全回復
+  return true
+}
+
 // ==================== 勇者生成 ====================
 export function spawnHero() {
-  // ダンジョン価値に応じた強さ
-  const level = Math.max(1, Math.floor(state.dungeonValue / 20))
-  const baseHp = 30 + level * 10
-  const baseAtk = 5 + level * 2
+  // ウェーブに応じた強さ（指数的にスケール）
+  const waveScale = 1 + (state.wave - 1) * 0.3
+  const baseHp = Math.floor((30 + state.wave * 8) * waveScale)
+  const baseAtk = Math.floor((5 + state.wave * 1.5) * waveScale)
+
+  // ウェーブ内の最後の勇者はエリート
+  const isElite = state.heroesThisWave === state.heroesPerWave - 1
+  const hpMult = isElite ? 2.0 : 1.0
+  const atkMult = isElite ? 1.5 : 1.0
+  const name = isElite
+    ? `⭐ Lv.${state.wave} エリート勇者`
+    : `Lv.${state.wave} 勇者`
 
   return {
-    name: `Lv.${level} 勇者`,
-    icon: '⚔️',
-    hp: baseHp,
-    maxHp: baseHp,
-    atk: baseAtk,
-    position: -1,  // -1 = まだ入ってない, 0-8 = グリッド位置
-    hasTreasure: false,  // 財宝を持っているか
-    state: 'entering'  // entering, fighting, returning, escaped
+    name,
+    icon: isElite ? '🛡️' : '⚔️',
+    hp: Math.floor(baseHp * hpMult),
+    maxHp: Math.floor(baseHp * hpMult),
+    atk: Math.floor(baseAtk * atkMult),
+    position: -1,
+    hasTreasure: false,
+    state: 'entering',
+    isElite
   }
 }
 
 // ==================== 戦闘処理 ====================
 export function processBattle() {
+  if (state.gameOver) return
+
+  // インターミッション中
+  if (state.waveState === 'intermission') {
+    state.intermissionTicks++
+    if (state.intermissionTicks >= 5) {
+      // 次のウェーブ開始
+      state.wave++
+      state.heroesThisWave = 0
+      state.heroesPerWave = 3 + Math.floor(state.wave / 3) // 3ウェーブごとに+1体
+      state.waveState = 'active'
+      state.intermissionTicks = 0
+      addLog(`=== ウェーブ${state.wave} 開始！ ===`)
+    }
+    return
+  }
+
   // 勇者がいなければ生成
   if (!state.hero) {
+    if (state.heroesThisWave >= state.heroesPerWave) {
+      // ウェーブクリア
+      const waveReward = 30 + state.wave * 15
+      state.gold += waveReward
+      state.treasure = Math.min(state.treasure + 10, 200) // 財宝回復（上限200）
+      addLog(`★ ウェーブ${state.wave}クリア！ +${waveReward}G ★`)
+      state.waveState = 'intermission'
+      state.intermissionTicks = 0
+
+      // モンスターHP回復（ウェーブ間で50%回復）
+      for (const cell of state.grid) {
+        for (const m of cell) {
+          m.currentHp = Math.min(m.hp, m.currentHp + Math.floor(m.hp * 0.5))
+        }
+      }
+      return
+    }
+
     state.hero = spawnHero()
-    addLog(`${state.hero.name}がダンジョンに侵入！`)
+    state.heroesThisWave++
+    addLog(`${state.hero.name}がダンジョンに侵入！ (${state.heroesThisWave}/${state.heroesPerWave})`)
     return
   }
 
   const hero = state.hero
 
-  // 勇者の状態に応じた処理
   switch (hero.state) {
     case 'entering':
-      // 次のマスに進む
       hero.position++
       if (hero.position > 8) {
-        // ゴール到達（財宝ゲット）
         hero.hasTreasure = true
         hero.state = 'returning'
         addLog(`${hero.name}が財宝を手に入れた！`)
         return
       }
       hero.state = 'fighting'
-      addLog(`${hero.name}がマス${hero.position + 1}に進入`)
       break
 
-    case 'fighting':
-      // 現在のマスで戦闘
+    case 'fighting': {
       const cell = state.grid[hero.position]
       const aliveMonsters = cell.filter(m => m.currentHp > 0)
 
       if (aliveMonsters.length === 0) {
-        // モンスターがいない、次へ進む
-        if (hero.hasTreasure) {
-          hero.state = 'returning'
-        } else {
-          hero.state = 'entering'
-        }
+        hero.state = hero.hasTreasure ? 'returning' : 'entering'
         return
       }
 
       // モンスター全員が勇者を攻撃
-      let totalDamageToHero = 0
+      let totalDmg = 0
       for (const monster of aliveMonsters) {
-        totalDamageToHero += monster.atk
+        totalDmg += monster.atk
       }
-      hero.hp -= totalDamageToHero
+      hero.hp -= totalDmg
 
       if (hero.hp <= 0) {
-        // 勇者撃破！
-        const reward = 20 + Math.floor(state.dungeonValue / 5)
-        state.gold += reward
-        addLog(`${hero.name}を倒した！ +${reward}G`)
+        // 勇者撃破
+        const reward = 20 + Math.floor(state.wave * 5)
+        const eliteBonus = hero.isElite ? reward : 0
+        state.gold += reward + eliteBonus
+        state.totalKills++
+        addLog(`${hero.name}を撃破！ +${reward + eliteBonus}G`)
         state.hero = null
         return
       }
@@ -177,38 +240,36 @@ export function processBattle() {
       // 勇者がモンスターを攻撃（1体ずつ）
       const target = aliveMonsters[0]
       target.currentHp -= hero.atk
-      addLog(`${hero.name}→${target.name} ${hero.atk}ダメージ`)
 
       if (target.currentHp <= 0) {
-        addLog(`${target.name}が倒れた！`)
-        // 死んだモンスターを除去
+        addLog(`${target.name}Lv${target.level}が倒された！`)
         const idx = cell.indexOf(target)
         if (idx >= 0) cell.splice(idx, 1)
       }
       break
+    }
 
     case 'returning':
-      // 財宝を持って帰還中
       hero.position--
-
       if (hero.position < 0) {
-        // 脱出成功！
-        const stolenAmount = Math.min(30, state.treasure)
+        const stolenAmount = Math.min(20 + state.wave * 5, state.treasure)
         state.treasure -= stolenAmount
-        state.dungeonValue = Math.max(10, state.dungeonValue - 10)
         addLog(`${hero.name}が財宝(${stolenAmount})を持ち逃げ！`)
-        addLog(`ダンジョン価値が下がった...`)
+
+        if (state.treasure <= 0) {
+          state.gameOver = true
+          addLog(`＝＝＝ ゲームオーバー ＝＝＝`)
+          addLog(`最終ウェーブ: ${state.wave} / 撃破数: ${state.totalKills}`)
+        }
+
         state.hero = null
         return
       }
 
-      // 帰り道も戦闘
       const returnCell = state.grid[hero.position]
       const returnMonsters = returnCell.filter(m => m.currentHp > 0)
-
       if (returnMonsters.length > 0) {
         hero.state = 'fighting'
-        addLog(`${hero.name}がマス${hero.position + 1}で足止め！`)
       }
       break
   }
@@ -216,23 +277,45 @@ export function processBattle() {
 
 // ==================== 放置報酬 ====================
 export function calculateIdleReward() {
-  let totalMonsters = 0
+  let total = 0
   for (const cell of state.grid) {
-    totalMonsters += cell.length
+    for (const m of cell) {
+      total += m.level // レベルが高いほど放置報酬UP
+    }
   }
-  return totalMonsters  // モンスター1体につき1G/秒
+  return total
+}
+
+// ==================== リセット（ニューゲーム） ====================
+export function resetGame() {
+  state.gold = 50
+  state.dungeonValue = 100
+  state.treasure = 100
+  state.grid = Array(9).fill(null).map(() => [])
+  state.selectedMonster = null
+  state.hero = null
+  state.battleLog = []
+  state.lastPlayedAt = Date.now()
+  state.wave = 1
+  state.heroesThisWave = 0
+  state.heroesPerWave = 3
+  state.waveState = 'active'
+  state.intermissionTicks = 0
+  state.totalKills = 0
+  state.gameOver = false
+  addLog('新しいダンジョンを開始！')
 }
 
 // ==================== ログ ====================
 export function addLog(message) {
   state.battleLog.unshift(message)
-  if (state.battleLog.length > 15) {
+  if (state.battleLog.length > 20) {
     state.battleLog.pop()
   }
 }
 
 // ==================== セーブ/ロード ====================
-const SAVE_KEY = 'idle_defense_save_v2'
+const SAVE_KEY = 'idle_defense_save_v3'
 
 export function saveGame() {
   const saveData = {
@@ -240,6 +323,11 @@ export function saveGame() {
     dungeonValue: state.dungeonValue,
     treasure: state.treasure,
     grid: state.grid,
+    wave: state.wave,
+    heroesThisWave: state.heroesThisWave,
+    heroesPerWave: state.heroesPerWave,
+    totalKills: state.totalKills,
+    gameOver: state.gameOver,
     lastPlayedAt: Date.now()
   }
   localStorage.setItem(SAVE_KEY, JSON.stringify(saveData))
@@ -250,24 +338,28 @@ export function loadGame() {
   if (!saved) return false
 
   try {
-    const saveData = JSON.parse(saved)
-    state.gold = saveData.gold ?? 50
-    state.dungeonValue = saveData.dungeonValue ?? 100
-    state.treasure = saveData.treasure ?? 100
-    state.grid = saveData.grid ?? Array(9).fill(null).map(() => [])
-    state.lastPlayedAt = saveData.lastPlayedAt ?? Date.now()
+    const d = JSON.parse(saved)
+    state.gold = d.gold ?? 50
+    state.dungeonValue = d.dungeonValue ?? 100
+    state.treasure = d.treasure ?? 100
+    state.grid = d.grid ?? Array(9).fill(null).map(() => [])
+    state.wave = d.wave ?? 1
+    state.heroesThisWave = d.heroesThisWave ?? 0
+    state.heroesPerWave = d.heroesPerWave ?? 3
+    state.totalKills = d.totalKills ?? 0
+    state.gameOver = d.gameOver ?? false
+    state.lastPlayedAt = d.lastPlayedAt ?? Date.now()
 
-    // オフライン報酬計算
+    // オフライン報酬
     const now = Date.now()
-    const offlineSeconds = Math.floor((now - state.lastPlayedAt) / 1000)
-    if (offlineSeconds > 0) {
-      const offlineReward = Math.min(offlineSeconds * calculateIdleReward(), 10000)
-      if (offlineReward > 0) {
-        state.gold += offlineReward
-        addLog(`オフライン報酬: +${offlineReward}G`)
+    const offlineSec = Math.floor((now - state.lastPlayedAt) / 1000)
+    if (offlineSec > 0) {
+      const reward = Math.min(offlineSec * calculateIdleReward(), 10000)
+      if (reward > 0) {
+        state.gold += reward
+        addLog(`オフライン報酬: +${reward}G (${Math.floor(offlineSec / 60)}分)`)
       }
     }
-
     return true
   } catch (e) {
     return false
