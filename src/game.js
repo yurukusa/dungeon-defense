@@ -15,7 +15,7 @@ export const state = {
   wave: 1,
   heroesThisWave: 0,
   heroesPerWave: 3,   // 1ウェーブあたりの勇者数
-  waveState: 'active', // active, intermission
+  waveState: 'intermission', // active, intermission — 開始時は配置フェーズ
   intermissionTicks: 0,
   totalKills: 0,
   gameOver: false
@@ -155,14 +155,16 @@ export function spawnHero() {
 export function processBattle() {
   if (state.gameOver) return
 
-  // インターミッション中
+  // インターミッション中（ウェーブ間の休息 + ゲーム開始時の配置フェーズ）
   if (state.waveState === 'intermission') {
     state.intermissionTicks++
     if (state.intermissionTicks >= 5) {
-      // 次のウェーブ開始
-      state.wave++
+      const isInitialPhase = state.wave === 1 && state.heroesThisWave === 0
+      if (!isInitialPhase) {
+        state.wave++
+      }
       state.heroesThisWave = 0
-      state.heroesPerWave = 3 + Math.floor(state.wave / 3) // 3ウェーブごとに+1体
+      state.heroesPerWave = 3 + Math.floor(state.wave / 3)
       state.waveState = 'active'
       state.intermissionTicks = 0
       addLog(`=== ウェーブ${state.wave} 開始！ ===`)
@@ -299,11 +301,11 @@ export function resetGame() {
   state.wave = 1
   state.heroesThisWave = 0
   state.heroesPerWave = 3
-  state.waveState = 'active'
+  state.waveState = 'intermission'
   state.intermissionTicks = 0
   state.totalKills = 0
   state.gameOver = false
-  addLog('新しいダンジョンを開始！')
+  addLog('モンスターを配置して防衛を始めよう！')
 }
 
 // ==================== ログ ====================

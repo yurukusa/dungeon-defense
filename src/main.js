@@ -99,7 +99,7 @@ function render() {
 
   // ウェーブ情報
   const waveInfo = state.waveState === 'intermission'
-    ? `休息中... (${5 - state.intermissionTicks}秒)`
+    ? (state.heroesThisWave === 0 ? `準備中... (${5 - state.intermissionTicks}秒)` : `休息中... (${5 - state.intermissionTicks}秒)`)
     : `${state.heroesThisWave}/${state.heroesPerWave}体`
 
   // ゲームオーバー画面
