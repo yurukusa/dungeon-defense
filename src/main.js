@@ -149,6 +149,7 @@ function render() {
         <span class="label-start">入口 ←</span>
         <span class="label-end">→ 財宝💎</span>
       </div>
+      ${state.wave === 1 && state.grid.every(c => c.length === 0) ? '<div class="tutorial-hint">👇 下のショップからモンスターを選んでマスに配置しよう！</div>' : ''}
       <div class="dungeon-grid">
         ${state.grid.map((_, i) => renderCell(i)).join('')}
       </div>

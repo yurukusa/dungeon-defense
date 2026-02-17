@@ -106,6 +106,23 @@ body {
   padding: 0 5px;
 }
 
+.tutorial-hint {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #ffd700;
+  background: rgba(255, 215, 0, 0.1);
+  border: 1px dashed rgba(255, 215, 0, 0.4);
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  animation: hint-pulse 2s infinite;
+}
+
+@keyframes hint-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
 /* ダンジョングリッド */
 .dungeon-grid {
   display: grid;
@@ -161,8 +178,8 @@ body {
 }
 
 .empty-cell {
-  font-size: 0.7rem;
-  color: #444;
+  font-size: 0.75rem;
+  color: #555;
 }
 
 .cell-hero {
@@ -352,7 +369,7 @@ body {
 .shop-items {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 
 .shop-item {
@@ -379,28 +396,29 @@ body {
 }
 
 .shop-item-icon {
-  font-size: 1.3rem;
+  font-size: 1.5rem;
 }
 
 .shop-item-name {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: #ccc;
   margin-top: 2px;
 }
 
 .shop-item-price {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: #ffd700;
-  margin-top: 2px;
+  margin-top: 3px;
+  font-weight: bold;
 }
 
 .shop-item-stats {
-  font-size: 0.5rem;
-  color: #888;
+  font-size: 0.6rem;
+  color: #aaa;
 }
 
 .shop-item-slot {
-  font-size: 0.5rem;
+  font-size: 0.55rem;
   color: #4ecca3;
 }
 
