@@ -18,7 +18,9 @@ export const state = {
   waveState: 'intermission', // active, intermission — 開始時は配置フェーズ
   intermissionTicks: 0,
   totalKills: 0,
-  gameOver: false
+  gameOver: false,
+  // 演出用: フロートダメージ表示 [{cellIndex, text, color, id}]
+  floatingDmg: []
 }
 
 // ==================== モンスター定義 ====================
@@ -227,6 +229,8 @@ export function processBattle() {
         totalDmg += monster.atk
       }
       hero.hp -= totalDmg
+      // ダメージ演出: モンスター→勇者
+      addFloatingDmg(hero.position, `-${totalDmg}`, '#4ecca3')
 
       if (hero.hp <= 0) {
         // 勇者撃破
@@ -234,6 +238,7 @@ export function processBattle() {
         const eliteBonus = hero.isElite ? reward : 0
         state.gold += reward + eliteBonus
         state.totalKills++
+        addFloatingDmg(hero.position, `+${reward + eliteBonus}G`, '#ffd700')
         addLog(`${hero.name}を撃破！ +${reward + eliteBonus}G`)
         state.hero = null
         return
@@ -242,6 +247,8 @@ export function processBattle() {
       // 勇者がモンスターを攻撃（1体ずつ）
       const target = aliveMonsters[0]
       target.currentHp -= hero.atk
+      // ダメージ演出: 勇者→モンスター
+      addFloatingDmg(hero.position, `-${hero.atk}`, '#ff6b6b')
 
       if (target.currentHp <= 0) {
         addLog(`${target.name}Lv${target.level}が倒された！`)
@@ -306,6 +313,17 @@ export function resetGame() {
   state.totalKills = 0
   state.gameOver = false
   addLog('モンスターを配置して防衛を始めよう！')
+}
+
+// ==================== フロートダメージ演出 ====================
+let dmgId = 0
+function addFloatingDmg(cellIndex, text, color) {
+  state.floatingDmg.push({ cellIndex, text, color, id: dmgId++ })
+  // 1秒後に自動削除
+  const thisId = dmgId - 1
+  setTimeout(() => {
+    state.floatingDmg = state.floatingDmg.filter(d => d.id !== thisId)
+  }, 1000)
 }
 
 // ==================== ログ ====================

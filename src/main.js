@@ -57,10 +57,16 @@ function renderCell(cellIndex) {
     return `<span title="${m.name} Lv${m.level} HP:${m.currentHp}/${m.hp}">${m.icon}</span>`
   }).join('')
 
+  // フロートダメージ
+  const floats = state.floatingDmg.filter(d => d.cellIndex === cellIndex)
+    .map(d => `<div class="float-dmg" style="color:${d.color}">${d.text}</div>`)
+    .join('')
+
   return `
     <div class="grid-cell ${cell.length > 0 ? 'has-monster' : ''} ${isHeroHere ? 'hero-here' : ''} ${isSelected ? 'cell-selected' : ''}" data-index="${cellIndex}">
       <div class="cell-monsters">${monsterDisplay || '<span class="empty-cell">空</span>'}</div>
       ${isHeroHere ? `<div class="cell-hero">${hero.icon}</div>` : ''}
+      ${floats}
       <div class="cell-slots">${remaining}/5</div>
     </div>
   `
